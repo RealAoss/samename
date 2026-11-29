@@ -53,7 +53,8 @@ samename compare "name one" "name two"
   changelog.
 - Every Python example in the README is executed by the test suite; if you
   change behaviour, update the README output to what the code really prints.
-- Tests must not write to disk; file-based tests read `tests/people.csv`.
+- Tests must not write to disk; file-based tests read the fixtures
+  `tests/people.csv` and `tests/names_one_column.csv`.
 - Keep the library dependency-free.
 
 ## Real-world data

@@ -2,9 +2,29 @@
 
 from __future__ import annotations
 
+from .distance import skeletons
 from .match import DEFAULT_THRESHOLD, compare, token_keys
+from .parse import parse_name
+from .phonemes import phonemes
 
 __all__ = ["NameIndex", "dedupe"]
+
+
+def _join_keys(name: str) -> tuple:
+    """Blocking keys of every two adjacent name parts written as one word.
+
+    One group per adjacent pair, so that "Anna-Maria" / "Annamaria" and
+    "Bila Tserkva" / "Bilatserkva" share a key. Mirrors the joining that
+    :func:`samename.compare` does (two plain name parts in one script).
+    """
+    toks = parse_name(name)
+    out = []
+    for u, v in zip(toks, toks[1:]):
+        if u.kind == "name" and v.kind == "name" and u.script == v.script:
+            group = skeletons(phonemes(u.script, u.text + v.text, u.lang))
+            if group:
+                out.append(tuple(group))
+    return tuple(out)
 
 
 class NameIndex:
@@ -30,6 +50,7 @@ class NameIndex:
         self._ids: list = []
         self._parts: list = []      # number of name parts of each stored name
         self._buckets: dict = {}    # blocking key -> positions
+        self._joined: dict = {}     # key of two adjacent parts written as one -> positions
         for name in names:
             self.add(name)
 
@@ -45,18 +66,31 @@ class NameIndex:
         self._parts.append(len(groups))
         for k in {k for g in groups for k in g}:
             self._buckets.setdefault(k, []).append(pos)
+        for k in {k for g in _join_keys(name) for k in g}:
+            self._joined.setdefault(k, []).append(pos)
 
     def _candidates(self, name: str, after: int = -1) -> list:
-        """Stored names sharing a key for two name parts (one, for 1-part names)."""
+        """Stored names sharing a key for two name parts (one, for 1-part names).
+
+        A part of one name that equals two adjacent parts of the other written
+        as one word (Annamaria / Anna-Maria) counts as one shared part.
+        """
         groups = token_keys(name, **self._key_options)
         hits: dict = {}
-        for g in groups:
+
+        def count(group, *buckets):
             seen = set()
-            for k in g:
-                seen.update(self._buckets.get(k, ()))
+            for k in group:
+                for b in buckets:
+                    seen.update(b.get(k, ()))
             for pos in seen:
                 if pos > after:
                     hits[pos] = hits.get(pos, 0) + 1
+
+        for g in groups:
+            count(g, self._buckets, self._joined)    # a part, or a part = two joined stored parts
+        for g in _join_keys(name):
+            count(g, self._buckets)                  # two joined query parts = a stored part
         n = len(groups)
         parts = self._parts
         return sorted(pos for pos, c in hits.items() if c >= min(2, n, parts[pos]))

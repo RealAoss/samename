@@ -213,6 +213,28 @@ class EdgeCases(unittest.TestCase):
         self.assertEqual(samename.score("І", "І"), 1.0)
         self.assertEqual(samename.score("a", "b"), 0.0)
 
+    def test_cyrillic_lookalike_inside_latin_word(self):
+        # regression (0.1.1): one Cyrillic letter turned a Latin word into Cyrillic
+        cy_a, cy_o = chr(0x430), chr(0x43E)                 # Cyrillic а, о
+        self.assertAlmostEqual(samename.score("Iv" + cy_a + "n Petrenko", "Ivan Petrenko"), 1.0)
+        self.assertAlmostEqual(samename.score("K" + cy_o + "valenko", "Kovalenko"), 1.0)
+        tok = parse_name("Iv" + cy_a + "n")[0]
+        self.assertEqual((tok.script, tok.text), ("la", "ivan"))
+        # the other direction still works: Latin I and a inside a Cyrillic word
+        lat = "I" + chr(0x432) + "a" + chr(0x43D)          # I в a н
+        self.assertEqual(parse_name(lat)[0].script, "cy")
+        self.assertAlmostEqual(samename.score(lat, "Іван"), 1.0)
+
+    def test_grave_stress_mark(self):
+        # regression (0.1.1): NFC fused е / и + grave into ѐ / ѝ, which were then dropped
+        grave, acute = chr(0x300), chr(0x301)
+        self.assertAlmostEqual(samename.score("Петрова", "Пе" + grave + "трова"), 1.0)
+        self.assertAlmostEqual(samename.score("Петрова", "Пе" + acute + "трова"), 1.0)
+        self.assertAlmostEqual(samename.score("Петрова", "П" + chr(0x450) + "трова"), 1.0)   # precomposed ѐ
+        self.assertAlmostEqual(samename.score("Нікіта", "Ни" + grave + "кита"), samename.score("Нікіта", "Никита"))
+        self.assertAlmostEqual(samename.score("Йосип Хрущёв", "Йосип Хрущёв"), 1.0)          # й, ё untouched
+        self.assertEqual(parse_name("Ї" + grave + "жак")[0].text, parse_name("Їжак")[0].text)
+
 
 class Api(unittest.TestCase):
     def test_score_range_and_symmetry(self):
@@ -362,6 +384,17 @@ class IndexAndDedupe(unittest.TestCase):
         self.assertEqual(samename.dedupe(["Ivanov", "Ivanova"], gender_insensitive_surnames=True), [[0, 1]])
         self.assertEqual(samename.dedupe(iter(["Іван Франко", "x", "Ivan Franko"])), [[0, 2]])
 
+    def test_joined_and_split_parts_are_candidates(self):
+        # regression (0.1.1): blocking missed pairs that compare() scores 1.0
+        for a, b in (("Anna-Maria Kovalenko", "Annamaria Kovalenko"), ("Bila Tserkva", "Bilatserkva"),
+                     ("Анна-Марія Коваленко", "Annamaria Kovalenko")):
+            self.assertTrue(samename.is_match(a, b))
+            self.assertEqual(samename.dedupe([a, b]), [[0, 1]])
+            self.assertEqual(samename.dedupe([b, a]), [[0, 1]])
+            self.assertEqual(samename.NameIndex([a]).search(b)[0][0], a)
+            self.assertEqual(samename.NameIndex([b]).search(a)[0][0], b)
+        self.assertEqual(samename.dedupe(["Anna-Maria Kovalenko", "Annamaria Petrenko"]), [])
+
 
 class Cli(unittest.TestCase):
     def run_cli(self, *args):
@@ -421,6 +454,25 @@ class Cli(unittest.TestCase):
         code, out, err = self.run_cli("dedupe", PEOPLE_CSV, "--column", "full_name")
         self.assertIn("# group 1\n  Тарас Григорович Шевченко\n  Taras Shevchenko\n", out)
         self.assertIn("3 group(s) of likely duplicates among 8 names", err)
+
+    def test_single_column_csv_header(self):
+        # regression (0.1.1): the header of a one-column CSV was read as a name
+        one_col = os.path.join(ROOT, "tests", "names_one_column.csv")
+        code, out, _ = self.run_cli("search", one_col, "Full Name", "--json")
+        self.assertEqual((code, json.loads(out)), (1, []))
+        code, out, err = self.run_cli("dedupe", one_col)
+        self.assertIn("among 3 names", err)
+        self.assertNotIn("full_name", out)
+        code, out, _ = self.run_cli("search", one_col, "Full Name", "--json", "--no-header")
+        self.assertEqual(json.loads(out)[0]["name"], "full_name")
+        code, out, _ = self.run_cli("search", one_col, "Тарас Шевченко", "--json", "--header", "-c", "0")
+        self.assertEqual([h["name"] for h in json.loads(out)], ["Тарас Шевченко", "Taras Shevchenko"])
+        self.assertEqual(self.run_cli("search", one_col, "x", "--header", "--no-header")[0], 2)
+        from samename.cli import _is_header
+        for cell in ("full_name", "Full Name", "NAME", "ПІБ", "ФИО", "full-name"):
+            self.assertTrue(_is_header(cell), cell)
+        for cell in ("Тарас Шевченко", "Olena Kovalenko", "Name Surname Jr"):
+            self.assertFalse(_is_header(cell), cell)
 
     def test_errors(self):
         code, out, err = self.run_cli("dedupe", os.path.join(ROOT, "tests", "no-such-file.csv"))

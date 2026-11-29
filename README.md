@@ -64,7 +64,7 @@ which does the same job for Arabic names.
 | Initials, spaced or glued | `Шевченко Т. Г.` ↔ Taras Shevchenko · "Yu. Andrukhovych" ↔ `Юрій Андрухович` |
 | Titles | `пані Олена Петренко` ↔ Dr. Olena Petrenko |
 | Hyphenated and joined parts | `Нечуй-Левицький` ↔ Nechui-Levytskyi · `Анна-Марія` ↔ Annamaria |
-| Latin look-alike letters typed into a Cyrillic word | `Iвaн` (Latin I, a) ↔ `Іван` |
+| Look-alike letters of the other script typed into a word | `Iвaн` (Latin I, a) ↔ `Іван` · `Ivаn` (Cyrillic а) ↔ Ivan |
 | Diminutives *(opt-in)* | Sasha ↔ `Олександр` with `diminutives=True` |
 
 And, just as important, what it refuses to merge:
@@ -228,8 +228,10 @@ True
 ```
 
 `NameIndex` takes the same options as `compare`. Candidates are found through
-blocking keys (two name parts must share a key); pass `exhaustive=True` to
-`search` to score every stored name instead.
+blocking keys (two name parts must share a key; a part written as one word in
+one name and as two in the other, such as Annamaria / Anna-Maria, counts as a
+shared part); pass `exhaustive=True` to `search` to score every stored name
+instead.
 
 ### Find duplicates
 
@@ -295,9 +297,17 @@ otherwise; usage and file errors exit with 2. Add `--json` to `compare`,
 `search` or `dedupe` for machine-readable output, and `--diminutives`,
 `--gender-insensitive-surnames` or `--no-cross-language` for the options
 above. Input files are UTF-8: a text file with one name per line, or a CSV /
-TSV file with `--column` (a header name, or a 0-based number for files
-without a header row). Without installing, run `python -m samename ...` with
-`src` on `PYTHONPATH`.
+TSV file with `--column` (a header name, or a 0-based number); a one-column
+CSV / TSV needs no `--column`.
+
+Header rule for CSV / TSV files: with `--column` given by header name, the
+first row is always the header. Otherwise (a column number, or no
+`--column`) the first row is skipped only if that cell is a header word such
+as `name`, `names`, `full_name`, `first_name`, `surname`, `ПІБ`, `прізвище`,
+`ФИО` or `фамилия` (case and spaces / hyphens ignored; the full list is
+`HEADER_WORDS` in `src/samename/cli.py`). Pass `--header` to always skip the
+first row or `--no-header` to always read it as a name. Without installing,
+run `python -m samename ...` with `src` on `PYTHONPATH`.
 
 ## Limitations
 

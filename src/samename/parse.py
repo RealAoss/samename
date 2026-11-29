@@ -8,7 +8,8 @@ Handled here, for Cyrillic and Latin script alike:
 * patronymics:  Іванович · Ивановна · Ivanovych · Ivanovitch · Ілліч · Ivanauna;
 * hyphenated surnames (each half is its own token);
 * titles (пан, пані, Dr, Prof ...), stress marks, apostrophe variants,
-  Latin look-alike letters typed inside a Cyrillic word.
+  look-alike letters of the other script typed inside a word (a word that
+  mixes scripts is read in the script most of its letters belong to).
 """
 
 from __future__ import annotations
@@ -42,7 +43,31 @@ _INVISIBLE = re.compile("[­​-‏‪-‮⁦-⁩﻿́̀]")
 _APOSTROPHES = "’ʼ`′ʹ‘"
 _WORD = re.compile(r"[^\W\d_](?:[^\W\d_]|'(?=[^\W\d_]))*")
 _CYRILLIC = re.compile("[Ѐ-ӿ]")
-_LOOKALIKES = str.maketrans("aeopcxiyAEOPCXIBKMHT", "аеорсхіуАЕОРСХІВКМНТ")
+_LATIN = re.compile("[A-Za-z]")
+# Stress marks (combining grave and acute, and their tone-mark twins U+0340 /
+# U+0341). They are removed from the decomposed text, before NFC can fuse
+# them with the letter (е + grave would otherwise become ѐ).
+_STRESS = re.compile("[" + chr(0x300) + chr(0x301) + chr(0x340) + chr(0x341) + "]")
+# Letters that look alike in the two scripts. In a word that mixes scripts,
+# the look-alikes are mapped into the script the word is mostly written in.
+_LA_LOOK = "aeopcxiykAEOPCXIBKMHT"
+_CY_LOOK = "аеорсхіукАЕОРСХІВКМНТ"
+_LOOKALIKES = str.maketrans(_LA_LOOK, _CY_LOOK)          # Latin -> Cyrillic
+_LOOKALIKES_LA = str.maketrans(_CY_LOOK, _LA_LOOK)       # Cyrillic -> Latin
+
+
+def _mostly_latin(raw: str) -> bool:
+    """For a word that mixes scripts: True if it is mostly Latin.
+
+    Letters without a look-alike in the other script decide; if they tie,
+    all letters are counted; a full tie counts as Cyrillic.
+    """
+    la = sum(1 for c in raw if _LATIN.match(c) and c not in _LA_LOOK)
+    cy = sum(1 for c in raw if _CYRILLIC.match(c) and c not in _CY_LOOK)
+    if la == cy:
+        la = len(_LATIN.findall(raw))
+        cy = len(_CYRILLIC.findall(raw))
+    return la > cy
 
 _TITLES = {
     "la": {"mr", "mrs", "ms", "miss", "dr", "prof", "pan", "pani", "herr", "frau", "mme", "mlle"},
@@ -59,9 +84,12 @@ def _words(name: str):
         raw = m.group()
         before = name[m.start() - 1] if m.start() else ""
         after = name[m.end()] if m.end() < len(name) else ""
-        if _CYRILLIC.search(raw):
-            if re.search("[A-Za-z]", raw):
+        if _CYRILLIC.search(raw) and _LATIN.search(raw):        # mixed scripts
+            if _mostly_latin(raw):
+                raw = raw.translate(_LOOKALIKES_LA)
+            else:
                 raw = raw.translate(_LOOKALIKES)
+        if _CYRILLIC.search(raw):
             script, text = "cy", clean_cyrillic(raw)
         else:
             script, text = "la", clean_latin(raw.replace("'", ""))
@@ -105,7 +133,8 @@ def parse_name(name: str) -> tuple:
     """Parse a full name into a tuple of :class:`Token`."""
     if not isinstance(name, str):
         return ()
-    name = unicodedata.normalize("NFC", name)
+    # strip stress marks while decomposed, then compose (й, ё, ї keep their marks)
+    name = unicodedata.normalize("NFC", _STRESS.sub("", unicodedata.normalize("NFD", name)))
     name = _INVISIBLE.sub("", name)
     for ch in _APOSTROPHES:
         name = name.replace(ch, "'")

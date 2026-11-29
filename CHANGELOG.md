@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.1
+
+Bug fixes.
+
+- A word that mixes scripts is now read in the script most of its letters
+  belong to, and look-alike letters are mapped into that script in both
+  directions. Before, one Cyrillic look-alike inside a Latin word (`Ivаn`
+  with a Cyrillic `а`) made the whole word Cyrillic and dropped its other
+  Latin letters (`Ivаn Petrenko` / `Ivan Petrenko` scored 0.55, now 1.0).
+- `dedupe` and `NameIndex.search` now find pairs where one name writes two
+  parts as one word (`Anna-Maria Kovalenko` / `Annamaria Kovalenko`,
+  `Bila Tserkva` / `Bilatserkva`). The blocking step also indexes every two
+  adjacent parts joined together; `keys()` output is unchanged.
+- Stress marks are removed before Unicode composition, so a grave accent on
+  е / и no longer turns the letter into ѐ / ѝ and drops it
+  (`Петрова` / `Пѐтрова` scored 0.885, now 1.0).
+- Command line: the first row of a CSV / TSV read without a column name is
+  skipped when it reads like a header (`name`, `full_name`, `ПІБ`, `ФИО` ...);
+  before, a one-column file's header was searched as a name. New
+  `--header` / `--no-header` options override the guess.
+- Benchmark results are unchanged (blind set: precision 0.996, recall 0.987).
+
 ## 0.1.0
 
 First release.

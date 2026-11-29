@@ -18,11 +18,33 @@ def _fail(message: str):
     raise SystemExit(2)
 
 
-def _read_names(path: str, column):
+#: First-row cells that mark a header row (compared case-insensitively, with
+#: spaces and hyphens read as "_"), for a CSV / TSV column chosen by number or
+#: a single-column file read without --column.
+HEADER_WORDS = frozenset({
+    "name", "names", "full_name", "fullname", "person", "person_name", "personal_name",
+    "first_name", "given_name", "last_name", "surname", "family_name", "patronymic",
+    "middle_name", "name_surname", "surname_name",
+    "імя", "ім'я", "прізвище", "піб", "по_батькові", "імя_по_батькові",
+    "имя", "фамилия", "фио", "отчество", "ф.и.о.", "п.і.б.",
+    "імя_прозвішча", "прозвішча", "імя_і_прозвішча",
+})
+
+
+def _is_header(cell: str) -> bool:
+    key = cell.strip().lower().replace("’", "'").replace("ʼ", "'")
+    key = "_".join(key.replace("-", " ").split())
+    return key in HEADER_WORDS
+
+
+def _read_names(path: str, column, has_header=None):
     """Read names from a text file (one per line) or a CSV / TSV column.
 
-    A column given by name skips the header row; a column given by number
-    (0-based) reads every row, so it suits files without a header.
+    Header rule for CSV / TSV files: a column given by name always skips the
+    header row. Otherwise (a column given by 0-based number, or a one-column
+    file without --column) the first row is skipped when ``has_header`` is True,
+    kept when it is False, and, by default (None), skipped only if its cell is
+    a header word such as ``name`` or ``full_name`` (see :data:`HEADER_WORDS`).
     """
     try:
         with open(path, encoding="utf-8-sig", newline="") as fh:
@@ -50,8 +72,23 @@ def _read_names(path: str, column):
         col = header.index(column)
     else:
         _fail(f"column {column!r} not found; header is {header}")
-    body = rows[1:] if (column is not None and not column.isdigit()) else rows
+    if column is not None and not column.isdigit():
+        skip = True
+    elif has_header is None:
+        skip = len(header) > col and _is_header(header[col])
+    else:
+        skip = has_header
+    body = rows[1:] if skip else rows
     return [r[col].strip() for r in body if len(r) > col and r[col].strip()]
+
+
+def _add_file_options(parser):
+    parser.add_argument("-c", "--column", help="CSV column name or 0-based number")
+    g = parser.add_mutually_exclusive_group()
+    g.add_argument("--header", dest="has_header", action="store_true", default=None,
+                   help="the CSV first row is a header (default: only if it reads like one, e.g. full_name)")
+    g.add_argument("--no-header", dest="has_header", action="store_false",
+                   help="the CSV first row is a name, not a header")
 
 
 def _add_options(parser, compare_options=True):
@@ -99,7 +136,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("search", help="find a name in a file of names")
     s.add_argument("file")
     s.add_argument("query")
-    s.add_argument("-c", "--column", help="CSV column name or 0-based number")
+    _add_file_options(s)
     s.add_argument("-n", "--limit", type=int, default=10)
     s.add_argument("-m", "--min-score", type=float, default=0.7)
     s.add_argument("--json", action="store_true")
@@ -107,7 +144,7 @@ def main(argv=None) -> int:
 
     d = sub.add_parser("dedupe", help="group names in a file that refer to the same person")
     d.add_argument("file")
-    d.add_argument("-c", "--column", help="CSV column name or 0-based number")
+    _add_file_options(d)
     d.add_argument("-t", "--threshold", type=float, default=DEFAULT_THRESHOLD)
     d.add_argument("--json", action="store_true")
     _add_options(d)
@@ -123,7 +160,7 @@ def main(argv=None) -> int:
         print(" ".join(keys(args.name, **_options(args, compare_options=False))))
         return 0
 
-    names = _read_names(args.file, args.column)
+    names = _read_names(args.file, args.column, args.has_header)
     if args.cmd == "search":
         hits = NameIndex(names, **_options(args)).search(args.query, args.limit, args.min_score)
         if args.json:
