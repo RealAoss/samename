@@ -158,10 +158,10 @@ about 0.6 s.
 ## Install
 
 ```bash
-pip install git+https://github.com/RealAoss/samename
+pip install samename
 ```
 
-or clone the repository and run `pip install .`. Python 3.10+.
+The latest development version: `pip install git+https://github.com/RealAoss/samename`. Python 3.10+.
 
 ## Usage
 
