@@ -396,6 +396,24 @@ class IndexAndDedupe(unittest.TestCase):
         self.assertEqual(samename.dedupe(["Anna-Maria Kovalenko", "Annamaria Petrenko"]), [])
 
 
+class VowelInitials(unittest.TestCase):
+    def test_different_vowel_initials_do_not_match(self):
+        for a, b in [("Шевченко О. І.", "Шевченко А. А."),
+                     ("O. Kovalenko", "Ivan Kovalenko"),
+                     ("I. Kovalenko", "Andriy Kovalenko")]:
+            with self.subTest(a=a, b=b):
+                self.assertFalse(samename.is_match(a, b))
+
+    def test_vowel_initials_that_still_match(self):
+        for a, b in [("O. Kovalenko", "Olena Kovalenko"),
+                     ("А. Коваленко", "Олена Коваленко"),    # Belarusian Алена
+                     ("О. Коваленко", "Александр Коваленко"),  # Ukrainian Олександр
+                     ("I. Kovalenko", "Ihor Kovalenko"),
+                     ("Шевченко О. І.", "Шевченко Олена Іванівна")]:
+            with self.subTest(a=a, b=b):
+                self.assertTrue(samename.is_match(a, b))
+
+
 class Cli(unittest.TestCase):
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()
@@ -405,6 +423,16 @@ class Cli(unittest.TestCase):
             except SystemExit as exc:
                 code = exc.code
         return code, out.getvalue(), err.getvalue()
+
+    def test_malformed_csv_is_an_error_not_a_traceback(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "big.csv")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write('"' + "x" * 200_000 + '"\n')
+            code, _, err = self.run_cli("dedupe", path)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot parse", err)
 
     def test_compare(self):
         code, out, _ = self.run_cli("compare", "Володимир Зеленський", "Vladimir Zelensky")

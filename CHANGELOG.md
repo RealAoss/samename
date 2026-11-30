@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.4 - 2026-11-30
+
+Bug fixes.
+
+- A vowel initial now has to agree with the name it stands for. `O. Kovalenko`
+  matched `Ivan Kovalenko`, and `Шевченко О. І.` matched `Шевченко А. А.`
+  (1.0); both are now below the threshold. Readings in another language still
+  count: `А.` matches Олена (Belarusian Алена), `О.` matches Александр
+  (Ukrainian Олександр). The blind-set numbers are unchanged.
+- The CLI reports a malformed CSV file (for example a field over the CSV
+  module's size limit) as an error with exit code 2 instead of a traceback.
+- Package metadata lists the supported Python versions and the issue tracker;
+  CI tests Python 3.10 to 3.14.
+
 ## 0.1.3 - 2026-11-30
 
 Published on PyPI: `pip install samename`. 0.1.2 was never uploaded: PyPI

@@ -56,6 +56,8 @@ def _read_names(path: str, column, has_header=None):
         _fail(f"cannot read {path!r}: {exc.strerror or exc}")
     except UnicodeDecodeError:
         _fail(f"{path!r} is not UTF-8 text")
+    except csv.Error as exc:
+        _fail(f"cannot parse {path!r} as CSV: {exc}")
     if not rows:
         return []
     header = rows[0]

@@ -135,7 +135,9 @@ def _initial_match(initial: Token, other: Token, opts) -> bool:
             c, v = (x, y) if x.t == "C" else (y, x)
             if c.p == "j" or sub_cost(x, y) < INF:
                 return True                    # Є. / E. · Ю. / I. · У. / V.
-        elif x.t == "V" or sub_cost(x, y) <= 0.2:
+        elif x.p == y.p or sub_cost(x, y) <= 0.2:
+            # A vowel initial must be that vowel (О. is not І.); readings in
+            # the other language (О. Олена / А. Алена) come from the lexicon.
             return True
     return False
 
