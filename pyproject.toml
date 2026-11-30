@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "samename"
-version = "0.1.2"
+version = "0.1.3"
 description = "Match East Slavic personal names (Ukrainian, Russian, Belarusian) across Cyrillic, Latin romanizations and languages. Zero dependencies."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,7 +21,6 @@ classifiers = [
   "License :: OSI Approved :: MIT License",
   "Natural Language :: Ukrainian",
   "Natural Language :: Russian",
-  "Natural Language :: Belarusian",
   "Programming Language :: Python :: 3",
   "Topic :: Text Processing :: Linguistic",
 ]

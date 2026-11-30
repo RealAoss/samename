@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 - 2026-11-30
+
+Published on PyPI: `pip install samename`. 0.1.2 was never uploaded: PyPI
+rejected the classifier `Natural Language :: Belarusian`, which is not in its
+list, so it was removed. No code changes.
+
 ## 0.1.2 - 2026-11-30
 
 Published on PyPI: `pip install samename`. No code changes; this release adds the
