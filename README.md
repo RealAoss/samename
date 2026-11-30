@@ -1,5 +1,7 @@
 # samename
 
+[![PyPI](https://img.shields.io/pypi/v/samename)](https://pypi.org/project/samename/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/samename/) [![CI](https://github.com/RealAoss/samename/actions/workflows/ci.yml/badge.svg)](https://github.com/RealAoss/samename/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Match East Slavic personal names across scripts, romanizations and languages.**
 `Володимир Зеленський` = `Vladimir Zelensky` = `Wolodymyr Selenskyj` = `Уладзімір Зяленскі`,
 but `Oleksandr` ≠ `Oleksii` and `Ivanov` ≠ `Ivanova`.
